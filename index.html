@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Call2ProposalGenerator</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['Inter', 'sans-serif'],
+              display: ['Space Grotesk', 'sans-serif'],
+            },
+            colors: {
+              neon: {
+                cyan: '#00E8FF',
+                purple: '#B100FF',
+                pink: '#FF00FF',
+                green: '#00FF85',
+                danger: '#FF3C6A',
+              },
+              dark: {
+                bg: '#070B12',
+                surface: '#0E131A',
+                card: '#131924',
+              }
+            },
+            animation: {
+              'pulse-slow': 'pulse 4s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+              'pulse-fast': 'pulse 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+              'glow': 'glow 2s ease-in-out infinite alternate',
+              'float': 'float 6s ease-in-out infinite',
+              'slide-up': 'slideUp 0.5s ease-out forwards',
+              'spin-slow': 'spin 3s linear infinite',
+              'fade-in': 'fadeIn 0.5s ease-out forwards',
+              'scale-in': 'scaleIn 0.3s ease-out forwards',
+            },
+            keyframes: {
+              glow: {
+                '0%': { boxShadow: '0 0 5px #00E8FF, 0 0 10px #00E8FF' },
+                '100%': { boxShadow: '0 0 20px #00E8FF, 0 0 40px #00E8FF' },
+              },
+              float: {
+                '0%, 100%': { transform: 'translateY(0)' },
+                '50%': { transform: 'translateY(-10px)' },
+              },
+              slideUp: {
+                '0%': { opacity: '0', transform: 'translateY(20px)' },
+                '100%': { opacity: '1', transform: 'translateY(0)' },
+              },
+              fadeIn: {
+                '0%': { opacity: '0' },
+                '100%': { opacity: '1' },
+              },
+              scaleIn: {
+                '0%': { transform: 'scale(0.9)', opacity: '0' },
+                '100%': { transform: 'scale(1)', opacity: '1' },
+              }
+            }
+          },
+        },
+      }
+    </script>
+    <style>
+      body {
+        background-color: #070B12;
+        color: #e2e8f0;
+        font-family: 'Inter', sans-serif;
+        overflow-x: hidden;
+        margin: 0;
+      }
+      h1, h2, h3, h4, h5, h6 {
+        font-family: 'Space Grotesk', sans-serif;
+      }
+
+      /* --- AI Cinematic Background System --- */
+      .ai-background {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100vw;
+        height: 100vh;
+        z-index: -50;
+        background-color: #030508;
+        overflow: hidden;
+      }
+
+      /* 1. Animated Mesh Grid (Floor) */
+      .mesh-grid {
+        position: absolute;
+        width: 200%;
+        height: 200%;
+        top: -50%;
+        left: -50%;
+        background-image: 
+          linear-gradient(rgba(0, 232, 255, 0.03) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(177, 0, 255, 0.03) 1px, transparent 1px);
+        background-size: 50px 50px;
+        transform: perspective(1000px) rotateX(60deg);
+        animation: grid-move 30s linear infinite;
+        pointer-events: none;
+      }
+
+      @keyframes grid-move {
+        0% { transform: perspective(1000px) rotateX(60deg) translateY(0); }
+        100% { transform: perspective(1000px) rotateX(60deg) translateY(50px); }
+      }
+
+      /* 2. Holographic Fog */
+      .holo-fog {
+        position: absolute;
+        width: 100%;
+        height: 100%;
+        background: 
+          radial-gradient(circle at 10% 20%, rgba(177, 0, 255, 0.05) 0%, transparent 40%),
+          radial-gradient(circle at 90% 80%, rgba(0, 232, 255, 0.05) 0%, transparent 40%);
+        filter: blur(80px);
+        animation: fog-drift 15s ease-in-out infinite alternate;
+      }
+
+      @keyframes fog-drift {
+        0% { opacity: 0.5; transform: scale(1); }
+        100% { opacity: 0.8; transform: scale(1.1); }
+      }
+
+      /* 3. Neural Canvas */
+      #neural-canvas {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+
+      /* Custom Scrollbar */
+      ::-webkit-scrollbar {
+        width: 6px;
+      }
+      ::-webkit-scrollbar-track {
+        background: #0E131A;
+      }
+      ::-webkit-scrollbar-thumb {
+        background: #1e293b;
+        border-radius: 3px;
+      }
+      ::-webkit-scrollbar-thumb:hover {
+        background: #00E8FF;
+      }
+      
+      /* Professional Theme Overrides */
+      body.professional-theme {
+        background-color: #0f172a; /* Slate 900 */
+      }
+      
+      body.professional-theme .ai-background {
+        background-color: #0f172a;
+      }
+      
+      body.professional-theme .mesh-grid {
+        opacity: 0.3;
+        background-image: 
+          linear-gradient(rgba(148, 163, 184, 0.05) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(148, 163, 184, 0.05) 1px, transparent 1px);
+      }
+      
+      body.professional-theme .holo-fog {
+        opacity: 0.2;
+        background: radial-gradient(circle at 50% 50%, rgba(56, 189, 248, 0.05) 0%, transparent 50%);
+      }
+      
+      /* Professional Color Variables Override using CSS vars would be ideal, 
+         but adhering to Tailwind logic, we rely on conditional class rendering in components 
+         checking the theme context. 
+      */
+    </style>
+  <script type="importmap">
+{
+  "imports": {
+    "react": "https://aistudiocdn.com/react@^19.2.1",
+    "react-dom/": "https://aistudiocdn.com/react-dom@^19.2.1/",
+    "react/": "https://aistudiocdn.com/react@^19.2.1/",
+    "lucide-react": "https://aistudiocdn.com/lucide-react@^0.555.0",
+    "@google/genai": "https://aistudiocdn.com/@google/genai@^1.30.0",
+    "firebase/app": "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js",
+    "firebase/auth": "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js",
+    "firebase/firestore": "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js",
+    "firebase/storage": "https://www.gstatic.com/firebasejs/10.8.0/firebase-storage.js",
+    "firebase/": "https://aistudiocdn.com/firebase@^12.6.0/"
+  }
+}
+</script>
+</head>
+  <body>
+    <div id="root"></div>
+    
+    <!-- AI Background System -->
+    <div class="ai-background">
+      <div class="mesh-grid"></div>
+      <div class="holo-fog"></div>
+      <canvas id="neural-canvas"></canvas>
+    </div>
+
+    <script>
+      // Neural Network Simulation
+      const canvas = document.getElementById('neural-canvas');
+      const ctx = canvas.getContext('2d');
+      
+      let width, height;
+      let particles = [];
+      let packets = []; // "Data packets" moving along lines
+      
+      // Configuration
+      const PARTICLE_COUNT = window.innerWidth < 768 ? 30 : 60;
+      const CONNECT_DISTANCE = 180;
+      const NODE_COLOR = 'rgba(0, 232, 255, 0.5)'; // Neon Cyan
+      const LINE_COLOR = 'rgba(177, 0, 255, 0.15)'; // Neon Purple
+      
+      function resize() {
+        width = window.innerWidth;
+        height = window.innerHeight;
+        canvas.width = width;
+        canvas.height = height;
+      }
+      
+      class Particle {
+        constructor() {
+          this.x = Math.random() * width;
+          this.y = Math.random() * height;
+          this.vx = (Math.random() - 0.5) * 0.3; // Slow, elegant movement
+          this.vy = (Math.random() - 0.5) * 0.3;
+          this.size = Math.random() * 2 + 1;
+          this.pulse = Math.random() * Math.PI;
+          this.pulseSpeed = 0.02 + Math.random() * 0.03;
+        }
+        
+        update() {
+          this.x += this.vx;
+          this.y += this.vy;
+          
+          // Bounce off edges gently
+          if (this.x < 0 || this.x > width) this.vx *= -1;
+          if (this.y < 0 || this.y > height) this.vy *= -1;
+          
+          // Pulse animation
+          this.pulse += this.pulseSpeed;
+        }
+        
+        draw() {
+          const opacity = (Math.sin(this.pulse) + 1) / 2 * 0.5 + 0.2;
+          ctx.beginPath();
+          ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(0, 232, 255, ${opacity})`;
+          ctx.shadowBlur = 10;
+          ctx.shadowColor = '#00E8FF';
+          ctx.fill();
+          ctx.shadowBlur = 0; // Reset for other draws
+        }
+      }
+      
+      class DataPacket {
+        constructor(startNode, endNode) {
+          this.start = startNode;
+          this.end = endNode;
+          this.progress = 0;
+          this.speed = 0.01 + Math.random() * 0.02;
+          this.dead = false;
+        }
+        
+        update() {
+          this.progress += this.speed;
+          if (this.progress >= 1) this.dead = true;
+        }
+        
+        draw() {
+          const currX = this.start.x + (this.end.x - this.start.x) * this.progress;
+          const currY = this.start.y + (this.end.y - this.start.y) * this.progress;
+          
+          ctx.beginPath();
+          ctx.arc(currX, currY, 1.5, 0, Math.PI * 2);
+          ctx.fillStyle = '#fff';
+          ctx.shadowBlur = 5;
+          ctx.shadowColor = '#fff';
+          ctx.fill();
+          ctx.shadowBlur = 0;
+        }
+      }
+      
+      function init() {
+        resize();
+        particles = [];
+        packets = [];
+        for(let i = 0; i < PARTICLE_COUNT; i++) {
+          particles.push(new Particle());
+        }
+      }
+      
+      function animate() {
+        ctx.clearRect(0, 0, width, height);
+        
+        // Update particles
+        particles.forEach(p => {
+          p.update();
+          p.draw();
+        });
+        
+        // Draw connections and spawn packets
+        ctx.lineWidth = 1;
+        for(let i = 0; i < particles.length; i++) {
+          for(let j = i + 1; j < particles.length; j++) {
+            const dx = particles[i].x - particles[j].x;
+            const dy = particles[i].y - particles[j].y;
+            const dist = Math.sqrt(dx * dx + dy * dy);
+            
+            if(dist < CONNECT_DISTANCE) {
+              const opacity = 1 - (dist / CONNECT_DISTANCE);
+              ctx.strokeStyle = `rgba(177, 0, 255, ${opacity * 0.2})`; // Purple lines
+              ctx.beginPath();
+              ctx.moveTo(particles[i].x, particles[i].y);
+              ctx.lineTo(particles[j].x, particles[j].y);
+              ctx.stroke();
+              
+              // Randomly spawn a data packet
+              if (Math.random() < 0.002) {
+                packets.push(new DataPacket(particles[i], particles[j]));
+              }
+            }
+          }
+        }
+        
+        // Update and draw packets
+        for (let i = packets.length - 1; i >= 0; i--) {
+          packets[i].update();
+          packets[i].draw();
+          if (packets[i].dead) {
+            packets.splice(i, 1);
+          }
+        }
+        
+        requestAnimationFrame(animate);
+      }
+      
+      window.addEventListener('resize', resize);
+      init();
+      animate();
+    </script>
+  </body>
+</html>

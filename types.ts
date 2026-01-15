@@ -19,6 +19,19 @@ export enum ProposalStatus {
   REJECTED = 'Rejected'
 }
 
+export enum SubscriptionPlan {
+  STARTER = 'Starter',
+  PRO = 'Pro',
+  ENTERPRISE = 'Enterprise'
+}
+
+export interface SubscriptionInfo {
+  plan: SubscriptionPlan;
+  proposalsUsed: number;
+  proposalsLimit: number;
+  renewalDate: string;
+}
+
 export interface Proposal {
   id: string; // Internal ID
   presentationId: string; // Visible ID from Webhook
@@ -33,9 +46,12 @@ export interface Proposal {
 
 export interface WebhookPayload {
   transcriptId: string;
-  email: string;
+  email: string; // This is the review email (recipient)
+  leadEmail?: string; // This is the actual lead's email for CRM
+  recipientEmail: string;
   companyName: string;
   leadName: string;
+  userId?: string;
 }
 
 export interface User {
@@ -44,6 +60,21 @@ export interface User {
   email: string;
   avatar: string;
   photoFileName?: string;
+  subscription?: SubscriptionInfo;
+  paymentId?: string;
+  paymentStatus?: string;
+  paymentUpdatedAt?: any;
+}
+
+export interface PaymentRecord {
+  id: string;
+  amount: number;
+  currency: string;
+  status: string;
+  created: any;
+  payment_method_types: string[];
+  receipt_url?: string;
+  invoice?: string;
 }
 
 export interface FileRecord {
@@ -68,7 +99,26 @@ export interface CalendarEvent {
   link?: string;
 }
 
-export type View = 'dashboard' | 'proposals' | 'crm' | 'calendar' | 'video-studio' | 'settings' | 'files';
+export interface EmailAttachment {
+  id: string;
+  filename: string;
+  mimeType: string;
+  size: number;
+}
+
+export interface Email {
+  id: string;
+  threadId: string;
+  sender: string;
+  subject: string;
+  snippet: string;
+  date: string;
+  isRead: boolean;
+  body?: string; // HTML content
+  attachments: EmailAttachment[];
+}
+
+export type View = 'dashboard' | 'proposals' | 'crm' | 'calendar' | 'settings' | 'files' | 'email' | 'contracts';
 
 export interface GeneratedVideo {
   id: string;
@@ -78,10 +128,19 @@ export interface GeneratedVideo {
   createdAt: string;
 }
 
-// Google Auth & AI Studio Types
 declare global {
+  // AIStudio interface definition for handling API keys in Gemini models.
+  // Defining it inside declare global ensures consistency across the environment.
+  interface AIStudio {
+    hasSelectedApiKey: () => Promise<boolean>;
+    openSelectKey: () => Promise<void>;
+  }
+
   interface Window {
     google: any;
+    // Fix: Restored the optional modifier to resolve "All declarations of 'aistudio' must have identical modifiers".
+    // Global properties that are injected at runtime should be marked as optional to avoid conflicts with other environment declarations.
+    aistudio?: AIStudio;
   }
 }
 

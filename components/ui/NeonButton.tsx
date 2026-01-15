@@ -17,11 +17,11 @@ export const NeonButton: React.FC<NeonButtonProps> = ({
   const baseStyles = "relative inline-flex items-center justify-center px-6 py-3 overflow-hidden font-medium transition-all duration-300 rounded-lg group focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed font-display tracking-wide";
   
   const variants = {
-    primary: "text-dark-bg bg-neon-cyan border border-neon-cyan shadow-[0_0_15px_rgba(0,232,255,0.4)] hover:shadow-[0_0_25px_rgba(0,232,255,0.6)] hover:bg-white hover:-translate-y-0.5",
-    secondary: "text-neon-cyan bg-transparent border border-neon-cyan/50 shadow-[0_0_10px_rgba(0,232,255,0.1)] hover:bg-neon-cyan/10 hover:border-neon-cyan hover:shadow-[0_0_20px_rgba(0,232,255,0.2)] hover:text-white",
-    danger: "text-white bg-transparent border border-neon-danger/50 hover:bg-neon-danger/10 hover:border-neon-danger hover:shadow-[0_0_20px_rgba(255,60,106,0.2)]",
-    success: "text-dark-bg bg-neon-green border border-neon-green shadow-[0_0_15px_rgba(0,255,133,0.4)] hover:shadow-[0_0_25px_rgba(0,255,133,0.6)] hover:bg-white",
-    ghost: "text-slate-400 hover:text-white hover:bg-white/5",
+    primary: "text-dark-bg bg-neon-cyan border border-neon-cyan shadow-[0_0_15px_rgba(0,232,255,0.4)] hover:shadow-[0_0_25px_rgba(0,232,255,0.6)] hover:bg-white hover:-translate-y-0.5 font-bold",
+    secondary: "text-neon-cyan bg-transparent border border-neon-cyan/50 shadow-[0_0_10px_rgba(0,232,255,0.1)] hover:bg-neon-cyan/10 hover:border-neon-cyan hover:shadow-[0_0_20px_rgba(0,232,255,0.2)] hover:text-gray-900 dark:hover:text-white",
+    danger: "text-red-500 dark:text-white bg-transparent border border-neon-danger/50 hover:bg-neon-danger/10 hover:border-neon-danger hover:shadow-[0_0_20px_rgba(255,60,106,0.2)] hover:text-red-600 dark:hover:text-white",
+    success: "text-dark-bg bg-neon-green border border-neon-green shadow-[0_0_15px_rgba(0,255,133,0.4)] hover:shadow-[0_0_25px_rgba(0,255,133,0.6)] hover:bg-white font-bold",
+    ghost: "text-slate-500 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/5",
   };
 
   return (

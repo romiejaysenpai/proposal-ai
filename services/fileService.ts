@@ -1,3 +1,4 @@
+
 import { db, storage } from './firebase';
 import { ref, uploadBytes, getDownloadURL, deleteObject } from 'firebase/storage';
 import { collection, addDoc, getDocs, deleteDoc, doc, updateDoc, query, orderBy } from 'firebase/firestore';
@@ -8,7 +9,8 @@ export const fileService = {
   uploadFile: async (file: File, uid: string): Promise<FileRecord> => {
     try {
       // 1. Upload to Firebase Storage
-      const storagePath = `user_uploads/${uid}/${file.name}`;
+      // Path updated to organize uploads into a "proposal files" subfolder as requested
+      const storagePath = `user_uploads/${uid}/proposal files/${file.name}`;
       const storageRef = ref(storage, storagePath);
       
       const snapshot = await uploadBytes(storageRef, file);

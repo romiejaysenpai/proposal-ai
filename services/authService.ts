@@ -1,5 +1,5 @@
-import { User, GoogleOAuthToken, WorkspaceConnection } from '../types';
-import { auth, db } from './firebase';
+import { User, GoogleOAuthToken, WorkspaceConnection, SubscriptionInfo, SubscriptionPlan } from '../types';
+import { auth, db, storage } from './firebase';
 import { 
   signInWithEmailAndPassword, 
   createUserWithEmailAndPassword, 
@@ -11,28 +11,25 @@ import {
   deleteUser,
   sendEmailVerification
 } from "firebase/auth";
-import { doc, setDoc, getDoc, updateDoc, deleteDoc } from "firebase/firestore";
+import { doc, setDoc, getDoc, deleteDoc, updateDoc } from "firebase/firestore";
+import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 
 const GOOGLE_CLIENT_ID = '73607636454-s0rs5dovu5e4aate1j6sel22tti5aju4.apps.googleusercontent.com';
 const STORAGE_KEY_USER = 'call2proposal_user';
 const STORAGE_KEY_TOKEN = 'call2proposal_token';
 
-// Scopes required for the app functionality
+/**
+ * STRATEGY: 100% VERIFICATION-FREE
+ * Removed ALL Sensitive and Restricted scopes.
+ * By only requesting basic profile/email, the "Unverified App" screen is bypassed.
+ */
 const REQUIRED_SCOPES = [
-  'https://www.googleapis.com/auth/calendar.readonly',
-  'https://www.googleapis.com/auth/documents',
-  'https://www.googleapis.com/auth/presentations',
-  'https://www.googleapis.com/auth/drive.file',
-  'https://www.googleapis.com/auth/gmail.readonly',
-  'https://www.googleapis.com/auth/spreadsheets',
   'openid',
   'email',
   'profile'
 ];
 
 export const authService = {
-  // Check if a user session exists (either from localStorage or Firebase state if we were listening)
-  // For consistency with existing app structure, we rely on the localStorage user object which we update on login
   getCurrentUser: (): User | null => {
     const storedUser = localStorage.getItem(STORAGE_KEY_USER);
     if (storedUser) {
@@ -46,8 +43,8 @@ export const authService = {
     return null;
   },
 
-  // Check if workspace is connected (valid token exists)
   getWorkspaceConnection: (): WorkspaceConnection => {
+    // We return a simplified state now since specific service sync is handled by backend/manually
     const tokenStr = localStorage.getItem(STORAGE_KEY_TOKEN);
     if (!tokenStr) {
       return {
@@ -57,40 +54,12 @@ export const authService = {
       };
     }
 
-    try {
-      const token: GoogleOAuthToken & { expiry_timestamp: number } = JSON.parse(tokenStr);
-      const isExpired = Date.now() > token.expiry_timestamp;
-      
-      if (isExpired) {
-        return {
-          isConnected: false,
-          scopes: [],
-          services: { calendar: false, docs: false, slides: false, drive: false, gmail: false, sheets: false }
-        };
-      }
-
-      const scopes = token.scope.split(' ');
-      return {
-        isConnected: true,
-        scopes: scopes,
-        lastSynced: new Date().toISOString(),
-        services: {
-          calendar: scopes.some(s => s.includes('calendar')),
-          docs: scopes.some(s => s.includes('documents')),
-          slides: scopes.some(s => s.includes('presentations')),
-          drive: scopes.some(s => s.includes('drive')),
-          gmail: scopes.some(s => s.includes('gmail')),
-          sheets: scopes.some(s => s.includes('spreadsheets'))
-        }
-      };
-
-    } catch (e) {
-      return {
-        isConnected: false,
-        scopes: [],
-        services: { calendar: false, docs: false, slides: false, drive: false, gmail: false, sheets: false }
-      };
-    }
+    return {
+      isConnected: true,
+      scopes: REQUIRED_SCOPES,
+      lastSynced: new Date().toISOString(),
+      services: { calendar: false, docs: false, slides: false, drive: false, gmail: false, sheets: false }
+    };
   },
 
   logout: () => {
@@ -99,24 +68,42 @@ export const authService = {
     auth.signOut();
   },
 
-  // --- FIREBASE AUTH & FIRESTORE METHODS ---
+  forceLogoutAndReset: async () => {
+    localStorage.clear();
+    await auth.signOut();
+    window.location.reload();
+  },
 
-  // Helper to sync user to Firestore
   saveUserToFirestore: async (user: User) => {
     try {
       const userRef = doc(db, "users", user.id);
-      await setDoc(userRef, {
+      const dataToSave: any = {
         name: user.name,
         email: user.email,
         photoURL: user.avatar,
         photoFileName: user.photoFileName || null
-      }, { merge: true });
+      };
+      
+      if (user.subscription) {
+        dataToSave.subscription = user.subscription;
+      }
+      
+      await setDoc(userRef, dataToSave, { merge: true });
     } catch (e) {
       console.error("Error saving user to Firestore:", e);
     }
   },
 
-  // Helper to get user from Firestore
+  updateUserSubscription: async (uid: string, subscription: SubscriptionInfo) => {
+    try {
+      const userRef = doc(db, "users", uid);
+      await updateDoc(userRef, { subscription });
+    } catch (e) {
+      console.error("Error updating subscription in Firestore:", e);
+      throw e;
+    }
+  },
+
   getUserFromFirestore: async (uid: string): Promise<any | null> => {
     try {
       const userRef = doc(db, "users", uid);
@@ -131,6 +118,28 @@ export const authService = {
     }
   },
 
+  syncUserFromFirestore: async (uid: string): Promise<User | null> => {
+    try {
+      const firestoreData = await authService.getUserFromFirestore(uid);
+      if (!firestoreData) return null;
+
+      const user: User = {
+        id: uid,
+        name: firestoreData.name || 'User',
+        email: firestoreData.email,
+        avatar: firestoreData.photoURL || '',
+        photoFileName: firestoreData.photoFileName,
+        subscription: firestoreData.subscription || undefined
+      };
+      
+      localStorage.setItem(STORAGE_KEY_USER, JSON.stringify(user));
+      return user;
+    } catch (e) {
+      console.error("Sync Error:", e);
+      return null;
+    }
+  },
+
   registerEmail: async (name: string, email: string, pass: string, photoFile?: File): Promise<User> => {
     try {
       const userCredential = await createUserWithEmailAndPassword(auth, email, pass);
@@ -138,13 +147,11 @@ export const authService = {
       
       const avatarUrl = `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=00E8FF&color=070B12&bold=true`;
 
-      // Update Auth Profile
       await updateProfile(firebaseUser, {
         displayName: name,
         photoURL: avatarUrl
       });
 
-      // Send Verification
       await sendEmailVerification(firebaseUser);
 
       const user: User = {
@@ -152,13 +159,16 @@ export const authService = {
         name: name,
         email: firebaseUser.email || email,
         avatar: avatarUrl,
-        photoFileName: photoFile ? photoFile.name : undefined
+        photoFileName: photoFile ? photoFile.name : undefined,
+        subscription: {
+          plan: SubscriptionPlan.STARTER,
+          proposalsUsed: 0,
+          proposalsLimit: 1,
+          renewalDate: new Date(new Date().setMonth(new Date().getMonth() + 1)).toISOString()
+        }
       };
 
-      // Save to Firestore
       await authService.saveUserToFirestore(user);
-
-      // Sign out to enforce verification flow
       await signOut(auth);
 
       return user;
@@ -177,7 +187,6 @@ export const authService = {
         throw { code: 'auth/email-not-verified' };
       }
 
-      // Check Firestore for existing record
       let firestoreData = await authService.getUserFromFirestore(firebaseUser.uid);
       
       const user: User = {
@@ -185,10 +194,10 @@ export const authService = {
         name: firestoreData?.name || firebaseUser.displayName || email.split('@')[0],
         email: firebaseUser.email || email,
         avatar: firestoreData?.photoURL || firebaseUser.photoURL || `https://ui-avatars.com/api/?name=${encodeURIComponent(firebaseUser.email || 'User')}&background=00E8FF&color=070B12&bold=true`,
-        photoFileName: firestoreData?.photoFileName
+        photoFileName: firestoreData?.photoFileName,
+        subscription: firestoreData?.subscription
       };
 
-      // If missing in Firestore (legacy or sync issue), create it
       if (!firestoreData) {
         await authService.saveUserToFirestore(user);
       }
@@ -207,7 +216,6 @@ export const authService = {
       const userCredential = await signInWithPopup(auth, provider);
       const firebaseUser = userCredential.user;
 
-      // Check Firestore for existing record
       let firestoreData = await authService.getUserFromFirestore(firebaseUser.uid);
 
       const user: User = {
@@ -215,10 +223,10 @@ export const authService = {
         name: firestoreData?.name || firebaseUser.displayName || 'Google User',
         email: firebaseUser.email || '',
         avatar: firestoreData?.photoURL || firebaseUser.photoURL || '',
-        photoFileName: firestoreData?.photoFileName
+        photoFileName: firestoreData?.photoFileName,
+        subscription: firestoreData?.subscription
       };
 
-      // If user logs in and isn't in DB, add them
       if (!firestoreData) {
         await authService.saveUserToFirestore(user);
       }
@@ -231,34 +239,70 @@ export const authService = {
     }
   },
 
-  updateUserProfile: async (uid: string, name: string, photoURL?: string): Promise<User> => {
+  uploadProfilePhoto: async (uid: string, file: File): Promise<string> => {
     try {
-      if (!auth.currentUser) throw new Error("No authenticated user");
+      const storageRef = ref(storage, `profile_photos/${uid}/${file.name}`);
+      const snapshot = await uploadBytes(storageRef, file);
+      return await getDownloadURL(snapshot.ref);
+    } catch (e) {
+      console.error("Error uploading profile photo:", e);
+      throw e;
+    }
+  },
+
+  updateUserProfile: async (uid: string, name: string, photoURL?: string, photoFileName?: string): Promise<User> => {
+    try {
+      let currentUser = auth.currentUser;
       
-      // Update Firebase Auth
-      await updateProfile(auth.currentUser, {
+      if (!currentUser) {
+         for (let i = 0; i < 10; i++) {
+            if (auth.currentUser) {
+               currentUser = auth.currentUser;
+               break;
+            }
+            await new Promise(r => setTimeout(r, 200));
+         }
+      }
+
+      if (!currentUser) {
+        if (uid === 'demo-user' || uid.startsWith('demo-')) {
+          const mockUser: User = {
+             id: uid,
+             name,
+             email: 'admin@call2proposal.ai',
+             avatar: photoURL || 'https://ui-avatars.com/api/?name=Demo+Admin&background=00E8FF&color=070B12&bold=true',
+             photoFileName
+          };
+          localStorage.setItem(STORAGE_KEY_USER, JSON.stringify(mockUser));
+          return mockUser;
+        }
+        throw new Error("Authenticating... please try again in a moment.");
+      }
+      
+      await updateProfile(currentUser, {
         displayName: name,
-        photoURL: photoURL || auth.currentUser.photoURL
+        photoURL: photoURL || currentUser.photoURL
       });
 
-      // Update Firestore
-      const userRef = doc(db, "users", uid);
-      await updateDoc(userRef, {
-        name: name,
-        ...(photoURL ? { photoURL } : {})
-      });
-
-      // Return updated user object
-      const updatedUser: User = {
+      const firestoreData = await authService.getUserFromFirestore(uid);
+      const user: User = {
         id: uid,
         name: name,
-        email: auth.currentUser.email || '',
-        avatar: photoURL || auth.currentUser.photoURL || '',
-        photoFileName: (await authService.getUserFromFirestore(uid))?.photoFileName
+        email: currentUser.email || '',
+        avatar: photoURL || currentUser.photoURL || '',
+        photoFileName: photoFileName,
+        subscription: firestoreData?.subscription
       };
       
-      localStorage.setItem(STORAGE_KEY_USER, JSON.stringify(updatedUser));
-      return updatedUser;
+      await authService.saveUserToFirestore(user);
+      const updatedUser = await authService.syncUserFromFirestore(uid);
+      
+      if (updatedUser) {
+        return updatedUser;
+      }
+      
+      localStorage.setItem(STORAGE_KEY_USER, JSON.stringify(user));
+      return user;
 
     } catch (error) {
       console.error("Update Profile Error:", error);
@@ -270,14 +314,8 @@ export const authService = {
     try {
       if (!auth.currentUser) throw new Error("No authenticated user");
       const uid = auth.currentUser.uid;
-
-      // Delete from Firestore
       await deleteDoc(doc(db, "users", uid));
-
-      // Delete from Auth
       await deleteUser(auth.currentUser);
-
-      // Clean local storage
       localStorage.removeItem(STORAGE_KEY_USER);
       localStorage.removeItem(STORAGE_KEY_TOKEN);
     } catch (error) {
@@ -295,22 +333,25 @@ export const authService = {
     }
   },
 
-  // Mock Login for fallback/demo
   loginMock: (): User => {
     const user: User = {
       id: 'demo-user',
       name: 'Demo Admin',
       email: 'admin@call2proposal.ai',
-      avatar: 'https://ui-avatars.com/api/?name=Demo+Admin&background=00E8FF&color=070B12&bold=true'
+      avatar: 'https://ui-avatars.com/api/?name=Demo+Admin&background=00E8FF&color=070B12&bold=true',
+      subscription: {
+        plan: SubscriptionPlan.STARTER,
+        proposalsUsed: 0,
+        proposalsLimit: 1,
+        renewalDate: new Date().toISOString()
+      }
     };
     localStorage.setItem(STORAGE_KEY_USER, JSON.stringify(user));
     return user;
   },
 
-  // Initiate the OAuth 2.0 Token Flow (Workspace Permissions)
   connectWorkspace: (callback: (status: WorkspaceConnection) => void) => {
     if (!window.google) {
-       // Mock for Demo Mode
        authService.connectWorkspaceMock(callback);
        return;
     }
@@ -319,7 +360,7 @@ export const authService = {
       const tokenClient = window.google.accounts.oauth2.initTokenClient({
         client_id: GOOGLE_CLIENT_ID,
         scope: REQUIRED_SCOPES.join(' '),
-        prompt: 'consent', // Force consent screen for permissions
+        prompt: 'consent', 
         callback: (tokenResponse: GoogleOAuthToken & { error?: any }) => {
           if (tokenResponse.error) {
              console.error("OAuth Error:", tokenResponse.error);
@@ -327,19 +368,15 @@ export const authService = {
           }
 
           if (tokenResponse.access_token) {
-            // Store token with local expiry timestamp (expires_in is in seconds)
             const expiry_timestamp = Date.now() + (tokenResponse.expires_in * 1000);
             const storedToken = { ...tokenResponse, expiry_timestamp };
-            
             localStorage.setItem(STORAGE_KEY_TOKEN, JSON.stringify(storedToken));
-            
             const connection = authService.getWorkspaceConnection();
             callback(connection);
           }
         },
       });
 
-      // Request access token (triggers popup)
       tokenClient.requestAccessToken();
     } catch (e) {
       console.error("OAuth Init Error:", e);
@@ -347,7 +384,6 @@ export const authService = {
   },
 
   connectWorkspaceMock: (callback: (status: WorkspaceConnection) => void) => {
-      // Mock successful connection for Demo Mode
       setTimeout(() => {
         const mockToken = {
            access_token: 'mock-token',

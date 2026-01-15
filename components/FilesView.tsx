@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect } from 'react';
 import { GlassCard } from './ui/GlassCard';
 import { NeonButton } from './ui/NeonButton';
@@ -120,13 +121,13 @@ export const FilesView: React.FC<FilesViewProps> = ({ user }) => {
     <div className="space-y-8 animate-fade-in max-w-6xl mx-auto">
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
-          <h2 className="text-2xl md:text-3xl font-display font-bold text-white flex items-center gap-3">
+          <h2 className="text-2xl md:text-3xl font-display font-bold text-gray-900 dark:text-white flex items-center gap-3">
              <div className="w-10 h-10 rounded-lg bg-neon-purple/10 flex items-center justify-center border border-neon-purple/30">
                <FolderOpen className="text-neon-purple" size={20} />
              </div>
              Files & History
           </h2>
-          <p className="text-slate-400 text-sm mt-1">Manage uploads, transcripts, and generated assets</p>
+          <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">Manage uploads, transcripts, and generated assets</p>
         </div>
       </div>
 
@@ -134,7 +135,7 @@ export const FilesView: React.FC<FilesViewProps> = ({ user }) => {
       <div 
         className={`
           relative border-2 border-dashed rounded-xl p-8 text-center transition-all duration-300
-          ${dragActive ? 'border-neon-cyan bg-neon-cyan/5' : 'border-white/10 bg-white/5 hover:border-white/20'}
+          ${dragActive ? 'border-neon-cyan bg-neon-cyan/5' : 'border-slate-300 dark:border-white/10 bg-white dark:bg-white/5 hover:border-slate-400 dark:hover:border-white/20'}
         `}
         onDragEnter={handleDrag}
         onDragLeave={handleDrag}
@@ -155,7 +156,7 @@ export const FilesView: React.FC<FilesViewProps> = ({ user }) => {
              <div className="w-12 h-12 rounded-full bg-neon-cyan/10 flex items-center justify-center mx-auto mb-4 text-neon-cyan">
                <Upload size={24} />
              </div>
-             <p className="text-white font-medium">Click to upload or drag and drop</p>
+             <p className="text-gray-900 dark:text-white font-medium">Click to upload or drag and drop</p>
              <p className="text-slate-500 text-sm mt-1">PDF, DOCX, TXT (Max 10MB)</p>
            </div>
         )}
@@ -177,11 +178,11 @@ export const FilesView: React.FC<FilesViewProps> = ({ user }) => {
                <div className="flex flex-col md:flex-row gap-6">
                   {/* Icon & Basic Info */}
                   <div className="flex items-start gap-4 md:w-1/3">
-                     <div className="w-12 h-12 rounded-lg bg-white/5 border border-white/10 flex items-center justify-center shrink-0">
+                     <div className="w-12 h-12 rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 flex items-center justify-center shrink-0">
                        <FileText className="text-neon-purple" size={24} />
                      </div>
                      <div className="overflow-hidden">
-                       <h3 className="text-white font-bold truncate" title={file.name}>{file.name}</h3>
+                       <h3 className="text-gray-900 dark:text-white font-bold truncate" title={file.name}>{file.name}</h3>
                        <p className="text-slate-500 text-xs mt-1">
                          {(file.size / 1024 / 1024).toFixed(2)} MB • {new Date(file.createdAt).toLocaleDateString()}
                        </p>
@@ -205,7 +206,7 @@ export const FilesView: React.FC<FilesViewProps> = ({ user }) => {
                   </div>
 
                   {/* AI Summary Section */}
-                  <div className="flex-1 bg-black/20 rounded-lg p-4 border border-white/5 relative">
+                  <div className="flex-1 bg-slate-100 dark:bg-black/20 rounded-lg p-4 border border-slate-200 dark:border-white/5 relative">
                      <div className="flex items-center justify-between mb-2">
                         <span className="text-[10px] uppercase font-bold text-slate-500 flex items-center gap-1">
                           <Sparkles size={10} className="text-neon-cyan" /> AI Summary
@@ -225,14 +226,14 @@ export const FilesView: React.FC<FilesViewProps> = ({ user }) => {
                            <Sparkles size={12} /> Analyzing content...
                         </div>
                      ) : file.aiSummary ? (
-                        <p className="text-xs text-slate-300 leading-relaxed">{file.aiSummary}</p>
+                        <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">{file.aiSummary}</p>
                      ) : (
-                        <p className="text-xs text-slate-600 italic">No summary generated.</p>
+                        <p className="text-xs text-slate-500 dark:text-slate-600 italic">No summary generated.</p>
                      )}
                   </div>
 
                   {/* Notes Section */}
-                  <div className="flex-1 bg-black/20 rounded-lg p-4 border border-white/5">
+                  <div className="flex-1 bg-slate-100 dark:bg-black/20 rounded-lg p-4 border border-slate-200 dark:border-white/5">
                      <div className="flex items-center justify-between mb-2">
                         <span className="text-[10px] uppercase font-bold text-slate-500">Notes</span>
                         {editingFile === file.id ? (
@@ -241,7 +242,7 @@ export const FilesView: React.FC<FilesViewProps> = ({ user }) => {
                             <button onClick={() => setEditingFile(null)} className="text-slate-500 hover:text-white"><X size={12}/></button>
                           </div>
                         ) : (
-                          <button onClick={() => startEditing(file)} className="text-[10px] text-slate-500 hover:text-white">Edit</button>
+                          <button onClick={() => startEditing(file)} className="text-[10px] text-slate-500 hover:text-gray-900 dark:hover:text-white">Edit</button>
                         )}
                      </div>
                      
@@ -249,12 +250,12 @@ export const FilesView: React.FC<FilesViewProps> = ({ user }) => {
                        <textarea 
                          value={editNotes}
                          onChange={(e) => setEditNotes(e.target.value)}
-                         className="w-full bg-transparent text-xs text-slate-300 outline-none border-b border-white/10 focus:border-neon-cyan h-16 resize-none"
+                         className="w-full bg-transparent text-xs text-gray-900 dark:text-slate-300 outline-none border-b border-slate-300 dark:border-white/10 focus:border-neon-cyan h-16 resize-none"
                          autoFocus
                        />
                      ) : (
-                       <p className="text-xs text-slate-300 leading-relaxed min-h-[40px]">
-                         {file.notes || <span className="text-slate-600 italic">Add notes...</span>}
+                       <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed min-h-[40px]">
+                         {file.notes || <span className="text-slate-500 dark:text-slate-600 italic">Add notes...</span>}
                        </p>
                      )}
                   </div>

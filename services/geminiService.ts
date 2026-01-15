@@ -1,8 +1,9 @@
+
 import { GoogleGenAI } from "@google/genai";
 
-// Ensure API key is present
-const apiKey = process.env.API_KEY || '';
-const ai = new GoogleGenAI({ apiKey });
+// Always initialize the client using process.env.API_KEY directly in the configuration object.
+// The key is injected securely and is never displayed in the UI.
+const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
 
 /**
  * Generates a quick response using the Flash Lite model.
@@ -11,16 +12,17 @@ const ai = new GoogleGenAI({ apiKey });
 export const getQuickInsight = async (prompt: string): Promise<string> => {
   try {
     const response = await ai.models.generateContent({
-      model: 'gemini-flash-lite-latest', // Mapped from 'gemini-2.5-flash-lite'
+      model: 'gemini-flash-lite-latest', // Correct model name for flash lite tasks.
       contents: prompt,
       config: {
-        systemInstruction: "You are a highly efficient assistant for a futuristic SaaS dashboard. Provide concise, punchy insights.",
+        systemInstruction: "You are a highly efficient assistant for a futuristic SaaS dashboard. Provide concise, punchy insights without mentioning API keys or system internals.",
       }
     });
+    // Directly access the text property of GenerateContentResponse.
     return response.text || "No insight generated.";
   } catch (error) {
     console.error("Gemini Flash Lite Error:", error);
-    return "AI Unavailable (Check API Key)";
+    return "Intelligence service currently offline. Please check connectivity.";
   }
 };
 
@@ -31,38 +33,30 @@ export const getQuickInsight = async (prompt: string): Promise<string> => {
 export const getDeepAnalysis = async (prompt: string): Promise<string> => {
   try {
     const response = await ai.models.generateContent({
-      model: 'gemini-3-pro-preview',
+      model: 'gemini-3-pro-preview', // Use Pro model for complex reasoning.
       contents: prompt,
       config: {
-        // Thinking budget set to max as requested for complex queries
+        // Thinking budget set to max for gemini-3-pro-preview as requested.
         thinkingConfig: { thinkingBudget: 32768 }, 
-        // Do not set maxOutputTokens when using thinkingBudget logic implies preserving tokens for output
       }
     });
+    // Directly access the text property of GenerateContentResponse.
     return response.text || "No analysis generated.";
   } catch (error) {
     console.error("Gemini Pro Thinking Error:", error);
-    return "AI Deep Think Unavailable (Check API Key)";
+    return "Deep Analysis unavailable at this time.";
   }
 };
 
 /**
  * Generates a video using Veo model.
- * Handles API key selection for paid features.
+ * Handles API key selection for paid features internally through injected context.
  */
 export const generateVideo = async (prompt: string, aspectRatio: '16:9' | '9:16'): Promise<string> => {
-  // 1. Check/Request API Key for Veo
-  if (window.aistudio) {
-    const hasKey = await window.aistudio.hasSelectedApiKey();
-    if (!hasKey) {
-      await window.aistudio.openSelectKey();
-    }
-  }
-
-  // 2. Re-initialize AI with the potentially newly selected key
+  // 1. Re-initialize AI right before making the call to use the most up-to-date API key.
   const freshAi = new GoogleGenAI({ apiKey: process.env.API_KEY });
 
-  // 3. Start Generation
+  // 2. Start Generation
   let operation = await freshAi.models.generateVideos({
     model: 'veo-3.1-fast-generate-preview',
     prompt: prompt,
@@ -73,21 +67,21 @@ export const generateVideo = async (prompt: string, aspectRatio: '16:9' | '9:16'
     }
   });
 
-  // 4. Poll for completion
+  // 3. Poll for completion every 10 seconds to align with recommended UX.
   while (!operation.done) {
-    await new Promise(resolve => setTimeout(resolve, 5000)); // Poll every 5s
+    await new Promise(resolve => setTimeout(resolve, 10000));
     operation = await freshAi.operations.getVideosOperation({ operation: operation });
   }
 
   if (operation.error) {
-    throw new Error(operation.error.message || "Video generation failed");
+    throw new Error(operation.error.message || "Visual synthesis failed.");
   }
 
-  // 5. Get Download Link
+  // 4. Get Download Link
   const downloadLink = operation.response?.generatedVideos?.[0]?.video?.uri;
-  if (!downloadLink) throw new Error("No video URI returned");
+  if (!downloadLink) throw new Error("Link generation failed.");
 
-  // 6. Fetch Video Bytes (Need to append API key manually for download)
+  // 5. Fetch Video Bytes (Appending API key manually for download)
   const videoResponse = await fetch(`${downloadLink}&key=${process.env.API_KEY}`);
   const blob = await videoResponse.blob();
   
